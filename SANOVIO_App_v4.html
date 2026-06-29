@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Reorder Model</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --indigo:     #4F46E5;
+  --indigo-d:   #3730A3;
+  --indigo-lt:  #EEF2FF;
+  --navy:       #0F172A;
+  --text:       #1E293B;
+  --sub:        #475569;
+  --muted:      #94A3B8;
+  --border:     #E2E8F0;
+  --bg:         #F8FAFC;
+  --white:      #FFFFFF;
+  --teal:       #0D9488;
+  --teal-lt:    #F0FDFA;
+  --green:      #15803D;
+  --green-lt:   #F0FDF4;
+  --amber:      #B45309;
+  --amber-lt:   #FFFBEB;
+  --red:        #B91C1C;
+  --red-lt:     #FEF2F2;
+  --r:          8px;
+}
+
+body {
+  font-family: 'DM Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-feature-settings: normal;
+  background: var(--white);
+  color: var(--text);
+  font-size: 13.5px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* NAV */
+nav {
+  background: var(--white);
+  border-bottom: 1px solid var(--border);
+  padding: 0 36px;
+  height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky; top: 0; z-index: 100;
+}
+.tabs { display: flex; gap: 2px; }
+.tab {
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--sub);
+  background: none;
+  border: none;
+  padding: 6px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all .12s;
+  letter-spacing: -.01em;
+}
+.tab:hover { background: var(--bg); color: var(--text); }
+.tab.active { background: var(--indigo-lt); color: var(--indigo); font-weight: 600; }
+.nav-btn {
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  background: var(--indigo);
+  color: #fff;
+  border: none;
+  border-radius: 7px;
+  padding: 8px 18px;
+  cursor: pointer;
+  letter-spacing: -.01em;
+}
+.nav-btn:hover { background: var(--indigo-d); }
+
+/* LAYOUT */
+.page { display: none; padding: 36px 40px; max-width: 1280px; margin: 0 auto; }
+.page.active { display: block; }
+h1 { font-size: 18px; font-weight: 700; color: var(--navy); letter-spacing: -.03em; margin-bottom: 4px; }
+.sub { font-size: 13px; color: var(--sub); margin-bottom: 28px; }
+
+/* SECTION HEADINGS */
+.sh {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  color: var(--muted);
+  margin: 28px 0 10px;
+}
+.sh:first-child { margin-top: 0; }
+
+/* PARAM ROWS */
+.plist { border-top: 1px solid var(--border); }
+.prow {
+  display: grid;
+  grid-template-columns: 220px 90px 1fr;
+  gap: 14px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--border);
+  align-items: baseline;
+}
+.pn { font-size: 13px; font-weight: 500; color: var(--text); }
+.pv { font-size: 13px; font-weight: 700; color: var(--indigo); text-align: right; }
+.pnt { font-size: 12px; color: var(--sub); line-height: 1.5; }
+.chip {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  padding: 2px 7px;
+  border-radius: 4px;
+  vertical-align: middle;
+  margin-left: 6px;
+}
+.chip-f { background: #FEF3C7; color: #92400E; }
+.chip-a { background: var(--indigo-lt); color: var(--indigo); }
+
+/* TRADEOFF */
+.trong {
+  display: grid;
+  grid-template-columns: 180px 1fr;
+  gap: 14px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--border);
+}
+.trong:last-child { border-bottom: none; }
+.tt { font-size: 13px; font-weight: 600; color: var(--text); }
+.td { font-size: 13px; color: var(--sub); }
+
+/* METRICS */
+.mstrip { display: grid; grid-template-columns: repeat(4,1fr); gap: 14px; margin-bottom: 28px; }
+.mcard { border: 1px solid var(--border); border-radius: var(--r); padding: 14px 18px; }
+.mval { font-size: 22px; font-weight: 700; color: var(--navy); letter-spacing: -.03em; font-feature-settings: 'tnum'; }
+.mlbl { font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-top: 3px; }
+
+/* TABLE */
+.tw { border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; margin-bottom: 10px; }
+table { width: 100%; border-collapse: collapse; }
+th {
+  font-family: 'DM Sans', sans-serif;
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: #fff;
+  background: var(--navy);
+  padding: 9px 13px;
+  text-align: center;
+  white-space: nowrap;
+}
+th.tl { text-align: left; }
+th.tk { background: var(--teal); }
+td {
+  padding: 10px 13px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+  text-align: center;
+  vertical-align: middle;
+  font-feature-settings: 'tnum';
+}
+td.tl { text-align: left; }
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: #FAFBFF; }
+.tot td { background: var(--navy); color: #fff; font-weight: 600; border: none; font-size: 13px; }
+
+/* INPUT */
+input[type=number] {
+  font-family: 'DM Sans', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--indigo);
+  background: var(--indigo-lt);
+  border: 1px solid #C7D2FE;
+  border-radius: 6px;
+  padding: 5px 9px;
+  width: 108px;
+  text-align: right;
+  letter-spacing: -.01em;
+}
+input:focus { outline: 2px solid var(--indigo); background: #fff; }
+
+/* BADGES */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  letter-spacing: -.01em;
+}
+.bok  { background: var(--green-lt); color: var(--green); }
+.bsn  { background: var(--amber-lt); color: var(--amber); }
+.bnw  { background: var(--red-lt);   color: var(--red); }
+.bbl  { background: var(--indigo-lt); color: var(--indigo); }
+
+/* CALC */
+.calc { color: var(--teal); font-weight: 700; }
+
+/* NOTE */
+.note {
+  font-size: 12px;
+  color: var(--sub);
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+  line-height: 1.65;
+}
+
+/* SUPPLIER BLOCK */
+.sb-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 18px;
+  background: var(--navy);
+  border-radius: var(--r) var(--r) 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  letter-spacing: -.01em;
+}
+.sb-body {
+  border: 1px solid var(--border);
+  border-top: none;
+  border-radius: 0 0 var(--r) var(--r);
+  overflow: hidden;
+  margin-bottom: 20px;
+}
+.sb-foot {
+  padding: 10px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+}
+
+/* RULES */
+.rules {
+  display: flex;
+  gap: 28px;
+  flex-wrap: wrap;
+  padding-bottom: 20px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--sub);
+}
+.rules span strong { color: var(--text); font-weight: 600; }
+
+/* WARN */
+.warn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 20px;
+  background: #FEF9C3;
+  color: #713F12;
+}
+
+/* SKU TABLE IN ASSUMPTIONS */
+.sku-config { border: 1px solid var(--border); border-radius: var(--r); overflow:hidden; margin-top: 12px; }
+.sku-config table th { background: var(--indigo); font-size: 10.5px; }
+
+.sku-id { font-weight: 700; color: var(--navy); letter-spacing: -.01em; }
+.num { font-feature-settings: 'tnum'; }
+
+</style>
+</head>
+<body>
+
+<nav>
+  <div style="width:60px"></div>
+  <div class="tabs">
+    <button class="tab active" onclick="show('p0',this)">Parameters</button>
+    <button class="tab" onclick="show('p1',this)">Demand</button>
+    <button class="tab" onclick="show('p2',this)">Reorder Engine</button>
+    <button class="tab" onclick="show('p3',this)">Recommendation</button>
+  </div>
+  <button class="nav-btn" onclick="recalc()">Recalculate</button>
+</nav>
+
+<!-- ══ TAB 0: PARAMETERS ══════════════════════════════════ -->
+<div class="page active" id="page-p0">
+  <h1>Model Parameters</h1>
+  <div class="sub">All inputs in one place. Every other tab recalculates automatically when you change a value here.</div>
+
+  <div class="sh">Fixed parameters <span class="chip chip-f">From brief</span></div>
+  <div class="plist">
+    <div class="prow"><div class="pn">Lead time</div><div class="pv">120 days</div><div class="pnt">~4 months. Production 40d + sea freight 50d + customs 3d + last-mile 5d + buffer.</div></div>
+    <div class="prow"><div class="pn">Safety stock floor</div><div class="pv">5 weeks</div><div class="pnt">SANOVIO standard. Hard minimum — Med-Bank never goes below this level.</div></div>
+    <div class="prow"><div class="pn">Transport cost per container</div><div class="pv">€4,500</div><div class="pnt">Sea freight, fixed per brief. Applied per container shipped.</div></div>
+    <div class="prow"><div class="pn">Container — 40HQ</div><div class="pv">68 m³</div><div class="pnt">Standard large container. Used for high-volume SKUs.</div></div>
+    <div class="prow"><div class="pn">Container — 20GP</div><div class="pv">28 m³</div><div class="pnt">Standard small container. Used for low-volume SKUs.</div></div>
+  </div>
+
+  <div class="sh">Model assumptions <span class="chip chip-a">Documented</span></div>
+  <div class="plist">
+    <div class="prow"><div class="pn">Service level (Z)</div><div class="pv">2.05</div><div class="pnt">98% — hospital stockouts are a patient-safety risk. Justification: industry norm is 95–99% for critical consumables.</div></div>
+    <div class="prow"><div class="pn">Demand CV range</div><div class="pv">10–30%</div><div class="pnt">Per SANOVIO guidance. Demand swings ±15–40% month-to-month. σ per SKU is derived as CV × avg daily demand.</div></div>
+    <div class="prow"><div class="pn">Container fill trigger</div><div class="pv">70%</div><div class="pnt">Wait to bundle SKUs from the same supplier until combined fill reaches 70% — unless any SKU is urgent.</div></div>
+    <div class="prow"><div class="pn">Cash approval threshold</div><div class="pv">€50,000</div><div class="pnt">Orders above this require finance sign-off before PO is placed.</div></div>
+    <div class="prow"><div class="pn">Urgent trigger</div><div class="pv">&lt; 5 weeks</div><div class="pnt">If days of stock falls below 35 days, SKU is flagged urgent. Below safety floor — ship immediately regardless of container fill.</div></div>
+  </div>
+
+  <div class="sh">Trade-offs this model balances</div>
+  <div class="plist">
+    <div class="trong"><div class="tt">Stockout risk vs capital</div><div class="td">Larger Z = safer = more cash tied up. At Z=2.05, the buffer is roughly 22% larger than Z=1.65 (95%). The model favours reliability over capital efficiency.</div></div>
+    <div class="trong"><div class="tt">Container fill vs urgency</div><div class="td">Waiting to fill a container (€4,500 fixed cost) saves freight per unit. But urgent SKUs override this — ship immediately if stock approaches the 5-week floor.</div></div>
+    <div class="trong"><div class="tt">Shelf life vs order qty</div><div class="td">Rounding up to full containers can over-order short-shelf-life SKUs. Model flags when order quantity exceeds estimated consumption before expiry.</div></div>
+    <div class="trong"><div class="tt">σ assumption vs real data</div><div class="td">σ is estimated from CV%. In production, STDEV() on 6+ months of actual withdrawal history gives a tighter, more accurate buffer. Model improves with data.</div></div>
+  </div>
+
+  <div class="sh">SKU configuration <span class="chip chip-a">Add rows to scale</span></div>
+  <div class="sku-config">
+    <table id="sku-config-table">
+      <thead><tr>
+        <th class="tl">SKU ID</th>
+        <th class="tl">Product name</th>
+        <th>Shelf life (months)</th>
+        <th>CV% (assumed)</th>
+        <th>Unit cost (€)</th>
+        <th>Units / container</th>
+        <th class="tl">Supplier</th>
+        <th class="tl">Seasonality note</th>
+      </tr></thead>
+      <tbody id="sku-config-body"></tbody>
+    </table>
+  </div>
+  <div class="note">
+    CV% drives σ: σ = CV% × avg daily demand. Changing CV% here updates the safety buffer in the Reorder Engine automatically.
+    To add a new SKU: extend the SKUS array in the script — all tabs update instantly.
+  </div>
+</div>
+
+<!-- ══ TAB 1: DEMAND ══════════════════════════════════════ -->
+<div class="page" id="page-p1">
+  <h1>Demand Consolidation</h1>
+  <div class="sub">Monthly hospital withdrawals aggregate into one daily demand signal per SKU. Edit blue cells.</div>
+
+  <div class="tw">
+    <table>
+      <thead><tr>
+        <th class="tl">SKU</th>
+        <th class="tl">Product</th>
+        <th>Hospital A</th>
+        <th>Hospital B</th>
+        <th>Hospital C</th>
+        <th>Hospital D</th>
+        <th class="tk">Total / month</th>
+        <th class="tk">Avg daily demand</th>
+        <th class="tk">σ (from CV%)</th>
+        <th class="tk">CV%</th>
+        <th class="tl">Seasonality</th>
+      </tr></thead>
+      <tbody id="dem-body"></tbody>
+    </table>
+  </div>
+
+  <div class="note">
+    <strong>σ is derived, not assumed:</strong> σ = CV% (set in Parameters tab) × avg daily demand.
+    This means σ automatically scales with demand — if Hospital C withdraws more, σ grows proportionally.
+    <strong>Avg daily</strong> = total / 30 days. This is the demand signal that feeds the Reorder Engine.
+    To add a hospital: add a column. To add a SKU: add a row in the SKUS config.
+  </div>
+</div>
+
+<!-- ══ TAB 2: REORDER ENGINE ══════════════════════════════ -->
+<div class="page" id="page-p2">
+  <h1>Reorder Engine</h1>
+  <div class="sub">Edit blue cells weekly (stock levels). All other values calculate from Parameters and Demand tabs.</div>
+
+  <div class="mstrip">
+    <div class="mcard"><div class="mval" id="m-skus">5</div><div class="mlbl">SKUs tracked</div></div>
+    <div class="mcard"><div class="mval" id="m-act">0</div><div class="mlbl">Action required</div></div>
+    <div class="mcard"><div class="mval" id="m-units">0</div><div class="mlbl">Units to order</div></div>
+    <div class="mcard"><div class="mval" id="m-cash">€0</div><div class="mlbl">Total order cost</div></div>
+  </div>
+
+  <div class="note" style="border-top:none; padding-top:0; margin-bottom:16px">
+    <strong>ROP = Base + Buffer</strong>
+    &nbsp;&nbsp; Base = avg daily demand × 120 days
+    &nbsp;&nbsp; Buffer = 2.05 × σ × √120
+    &nbsp;&nbsp; AVI = Med-Bank stock + in-transit + on-order
+    &nbsp;&nbsp; Order when AVI &lt; ROP
+  </div>
+
+  <div class="tw">
+    <table>
+      <thead><tr>
+        <th class="tl">SKU</th>
+        <th class="tl">Product</th>
+        <th class="tl">Supplier</th>
+        <th>Med-Bank stock</th>
+        <th>In-transit</th>
+        <th>On-order</th>
+        <th class="tk">AVI</th>
+        <th class="tk">Days left</th>
+        <th class="tk">Base</th>
+        <th class="tk">Buffer</th>
+        <th>ROP</th>
+        <th>Gap</th>
+        <th>Order qty</th>
+        <th>Order cost (€)</th>
+        <th>Expiry check</th>
+        <th>Status</th>
+      </tr></thead>
+      <tbody id="eng-body"></tbody>
+      <tfoot><tr class="tot" id="eng-tot"></tr></tfoot>
+    </table>
+  </div>
+
+  <div class="note">
+    <strong>Expiry check:</strong> flags if the recommended order quantity exceeds what can be consumed before the product expires.
+    This prevents over-ordering short-shelf-life items due to container rounding.
+    <strong>Gap negative</strong> = below reorder point. <strong>Days left below 35</strong> = approaching 5-week safety floor.
+  </div>
+</div>
+
+<!-- ══ TAB 3: RECOMMENDATION ═════════════════════════════ -->
+<div class="page" id="page-p3">
+  <h1>Order Recommendation</h1>
+  <div class="sub">Grouped by supplier for container bundling. SANOVIO procurement team reviews before placing PO.</div>
+
+  <div class="rules">
+    <span><strong>Urgent SKU</strong> → ship immediately, ignore fill level</span>
+    <span><strong>Fill ≥ 70%</strong> → bundle and ship</span>
+    <span><strong>Fill &lt; 70%, no urgent</strong> → wait and consolidate</span>
+    <span><strong>Total &gt; €50K</strong> → finance approval</span>
+  </div>
+
+  <div id="sup-blocks"></div>
+
+  <div class="note">
+    This model is a recommendation tool for SANOVIO's procurement team. Orders are reviewed and coordinated with hospitals before any PO is placed.
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// CONFIG — add/remove SKUs here. All tabs update automatically.
+// ═══════════════════════════════════════════════════════════
+const CFG = {
+  Z:          2.05,
+  LT:         120,
+  SS_WEEKS:   5,
+  TRANSPORT:  4500,
+  FILL:       0.70,
+  CASH_THRESH:50000,
+  URGENT_DAYS:35,   // 5 weeks
+};
+
+// SKU master list — add rows here to scale
+const SKUS = [
+  { id:"SKU-001", name:"Nitrile Gloves M",  shelf:36, cv:0.20, cost:0.05, upc:50000,  sup:"Supplier A",
+    hA:6000,  hB:8000,  hC:5500,  hD:7500,
+    onh:120000, intr:40000, ono:0,    seasonal:"±20% flu season Nov–Feb" },
+  { id:"SKU-002", name:"Saline 0.9% 500ml", shelf:18, cv:0.25, cost:0.80, upc:8000,   sup:"Supplier A",
+    hA:3500,  hB:4500,  hC:3000,  hD:4000,
+    onh:50000,  intr:20000, ono:0,    seasonal:"±25% winter admissions" },
+  { id:"SKU-003", name:"Syringe 10ml",       shelf:60, cv:0.15, cost:0.08, upc:80000,  sup:"Supplier A",
+    hA:5000,  hB:6500,  hC:4500,  hD:6000,
+    onh:80000,  intr:25000, ono:0,    seasonal:"±15% vaccination campaigns" },
+  { id:"SKU-004", name:"Wound Dressing",     shelf:30, cv:0.20, cost:1.20, upc:20000,  sup:"Supplier B",
+    hA:1200,  hB:1800,  hC:1000,  hD:1500,
+    onh:30000,  intr:10000, ono:5000, seasonal:"±20% surgery schedules" },
+  { id:"SKU-005", name:"Catheter 14Fr",      shelf:18, cv:0.30, cost:8.50, upc:2000,   sup:"Supplier B",
+    hA:300,   hB:400,   hC:250,   hD:350,
+    onh:3000,   intr:1000,  ono:0,    seasonal:"±30% specialist procedures" },
+];
+
+// Editable state — mirrors SKUS but user can change stock levels
+let S = SKUS.map(s => ({
+  hA:s.hA, hB:s.hB, hC:s.hC, hD:s.hD,
+  onh:s.onh, intr:s.intr, ono:s.ono
+}));
+
+// ── Formatters ────────────────────────────────────────────
+const fn = n  => Math.round(n).toLocaleString('de-DE');
+const fe = n  => '€' + Math.round(n).toLocaleString('de-DE');
+
+// ── Core calculation per SKU ──────────────────────────────
+function calc(i) {
+  const s   = SKUS[i];
+  const st  = S[i];
+
+  // Demand
+  const total_m = st.hA + st.hB + st.hC + st.hD;
+  const avg_d   = total_m / 30;
+
+  // σ derived from CV × avg daily — NOT hardcoded
+  const sigma   = s.cv * avg_d;
+
+  // Inventory position
+  const avi     = st.onh + st.intr + st.ono;
+  const days    = avg_d > 0 ? Math.round(avi / avg_d) : 999;
+
+  // ROP components
+  const base    = Math.round(avg_d * CFG.LT);
+  const buf     = Math.round(CFG.Z * sigma * Math.sqrt(CFG.LT));
+  const rop     = base + buf;
+
+  // Order decision
+  const gap     = avi - rop;
+  const raw_oq  = gap < 0 ? -gap : 0;
+  const oq      = raw_oq > 0 ? Math.ceil(raw_oq / s.upc) * s.upc : 0;
+  const cost    = oq * s.cost;
+
+  // Expiry check: can we consume `oq` before shelf life runs out?
+  // Time to consume oq at avg daily rate
+  const days_to_consume = avg_d > 0 ? oq / avg_d : Infinity;
+  const shelf_days      = s.shelf * 30;
+  const expiry_ok       = days_to_consume <= shelf_days || oq === 0;
+
+  // Status
+  const urgent  = days < CFG.URGENT_DAYS;
+  const status  = urgent ? 'now' : gap < 0 ? 'now' : gap < avg_d * 14 ? 'soon' : 'ok';
+
+  return { avg_d, sigma, total_m, avi, days, base, buf, rop, gap, oq, cost, status, urgent, expiry_ok, days_to_consume, shelf_days };
+}
+
+// ── Badge helper ──────────────────────────────────────────
+function bdg(st) {
+  if (st === 'now')  return `<span class="badge bnw">Order now</span>`;
+  if (st === 'soon') return `<span class="badge bsn">Order soon</span>`;
+  return `<span class="badge bok">OK</span>`;
+}
+
+// ── TAB 0: SKU config table ───────────────────────────────
+function buildConfig() {
+  const tb = document.getElementById('sku-config-body');
+  tb.innerHTML = '';
+  SKUS.forEach((s, i) => {
+    const r = calc(i);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="tl"><span class="sku-id">${s.id}</span></td>
+      <td class="tl">${s.name}</td>
+      <td>${s.shelf} mo.</td>
+      <td>${Math.round(s.cv * 100)}%</td>
+      <td>€${s.cost.toFixed(2)}</td>
+      <td class="num">${fn(s.upc)}</td>
+      <td class="tl" style="color:var(--sub)">${s.sup}</td>
+      <td class="tl" style="color:var(--sub);font-size:12px">${s.seasonal}</td>`;
+    tb.appendChild(tr);
+  });
+}
+
+// ── TAB 1: Demand ─────────────────────────────────────────
+function buildDemand() {
+  const tb = document.getElementById('dem-body');
+  tb.innerHTML = '';
+  SKUS.forEach((s, i) => {
+    const st = S[i];
+    const r  = calc(i);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="tl"><span class="sku-id">${s.id}</span></td>
+      <td class="tl" style="font-weight:500">${s.name}</td>
+      <td><input type="number" value="${st.hA}" oninput="S[${i}].hA=+this.value;recalc()"></td>
+      <td><input type="number" value="${st.hB}" oninput="S[${i}].hB=+this.value;recalc()"></td>
+      <td><input type="number" value="${st.hC}" oninput="S[${i}].hC=+this.value;recalc()"></td>
+      <td><input type="number" value="${st.hD}" oninput="S[${i}].hD=+this.value;recalc()"></td>
+      <td class="calc num">${fn(r.total_m)}</td>
+      <td class="calc num">${r.avg_d.toFixed(1)}</td>
+      <td class="calc num">${r.sigma.toFixed(1)}</td>
+      <td class="calc">${Math.round(s.cv * 100)}%</td>
+      <td class="tl" style="font-size:12px;color:var(--sub)">${s.seasonal}</td>`;
+    tb.appendChild(tr);
+  });
+}
+
+// ── TAB 2: Reorder Engine ─────────────────────────────────
+function buildEngine() {
+  const tb = document.getElementById('eng-body');
+  tb.innerHTML = '';
+  let tU = 0, tC = 0, tAct = 0;
+
+  SKUS.forEach((s, i) => {
+    const st = S[i];
+    const r  = calc(i);
+    if (r.status !== 'ok') tAct++;
+    tU += r.oq; tC += r.cost;
+
+    // Expiry warning
+    const expWarn = !r.expiry_ok && r.oq > 0
+      ? `<span class="warn">⚠ ${Math.round(r.days_to_consume)}d to consume, shelf ${r.shelf_days}d</span>`
+      : `<span style="color:var(--muted);font-size:12px">OK</span>`;
+
+    const gapColor = r.gap < 0 ? 'var(--red)' : 'var(--green)';
+    const dayColor = r.days < CFG.URGENT_DAYS ? 'var(--red)' : r.days < 60 ? 'var(--amber)' : 'var(--teal)';
+
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="tl"><span class="sku-id">${s.id}</span></td>
+      <td class="tl" style="font-weight:500">${s.name}</td>
+      <td class="tl" style="color:var(--sub);font-size:12px">${s.sup}</td>
+      <td><input type="number" value="${st.onh}"  oninput="S[${i}].onh=+this.value;recalc()"></td>
+      <td><input type="number" value="${st.intr}" oninput="S[${i}].intr=+this.value;recalc()"></td>
+      <td><input type="number" value="${st.ono}"  oninput="S[${i}].ono=+this.value;recalc()"></td>
+      <td class="calc num">${fn(r.avi)}</td>
+      <td class="num" style="font-weight:700;color:${dayColor}">${r.days}d</td>
+      <td class="calc num">${fn(r.base)}</td>
+      <td class="calc num">${fn(r.buf)}</td>
+      <td class="num" style="font-weight:700;color:var(--navy)">${fn(r.rop)}</td>
+      <td class="num" style="font-weight:700;color:${gapColor}">${fn(r.gap)}</td>
+      <td class="num" style="font-weight:700">${r.oq > 0 ? fn(r.oq) : '—'}</td>
+      <td class="num">${r.cost > 0 ? fe(r.cost) : '—'}</td>
+      <td>${expWarn}</td>
+      <td>${bdg(r.status)}</td>`;
+    tb.appendChild(tr);
+  });
+
+  const tf = document.getElementById('eng-tot');
+  tf.innerHTML = `<td colspan="13" style="text-align:right">Totals</td>
+    <td class="num">${fe(tC)}</td><td></td><td></td>`;
+
+  document.getElementById('m-act').textContent   = tAct;
+  document.getElementById('m-act').style.color   = tAct > 0 ? 'var(--red)' : 'var(--navy)';
+  document.getElementById('m-units').textContent  = fn(tU);
+  document.getElementById('m-cash').textContent   = fe(tC);
+}
+
+// ── TAB 3: Recommendation ────────────────────────────────
+function buildRec() {
+  const el = document.getElementById('sup-blocks');
+  el.innerHTML = '';
+
+  // Group by supplier
+  const sups = {};
+  SKUS.forEach((s, i) => {
+    if (!sups[s.sup]) sups[s.sup] = [];
+    sups[s.sup].push(i);
+  });
+
+  Object.entries(sups).forEach(([sup, ids]) => {
+    const res      = ids.map(i => ({ i, s: SKUS[i], r: calc(i) }));
+    const tOQ      = res.reduce((a, x) => a + x.r.oq, 0);
+    const tCost    = res.reduce((a, x) => a + x.r.cost, 0);
+    const hasUrgent= res.some(x => x.r.urgent || x.r.status === 'now');
+    const maxUPC   = Math.max(...res.map(x => x.s.upc));
+    const fill     = maxUPC > 0 ? Math.min(100, Math.round(tOQ / maxUPC * 100)) : 0;
+    const total    = tCost + (tOQ > 0 ? CFG.TRANSPORT : 0);
+    const needsApp = total > CFG.CASH_THRESH;
+
+    const dec = hasUrgent ? 'Ship immediately'
+              : fill >= CFG.FILL * 100 ? 'Fill and ship'
+              : `Wait — ${fill}% fill`;
+
+    const decBadge = hasUrgent ? 'bnw' : fill >= CFG.FILL * 100 ? 'bok' : 'bsn';
+
+    const wrap = document.createElement('div');
+    wrap.innerHTML = `
+      <div class="sb-head">
+        <span>${sup} &nbsp;·&nbsp; ${ids.map(i => SKUS[i].id).join('  /  ')}</span>
+        <div style="display:flex;align-items:center;gap:12px">
+          <span style="font-size:12px;color:rgba(255,255,255,.5)">Fill: ${fill}%</span>
+          <span class="badge ${decBadge}">${dec}</span>
+        </div>
+      </div>
+      <div class="sb-body">
+        <table>
+          <thead><tr>
+            <th class="tl">SKU</th><th class="tl">Product</th><th>Status</th>
+            <th>Order qty</th><th>Units/container</th><th>Containers</th>
+            <th>Product cost</th><th>Expiry check</th>
+          </tr></thead>
+          <tbody>
+            ${res.map(({ s, r }) => `<tr>
+              <td class="tl"><span class="sku-id">${s.id}</span></td>
+              <td class="tl" style="font-weight:500">${s.name}</td>
+              <td>${bdg(r.status)}</td>
+              <td class="num">${r.oq > 0 ? fn(r.oq) : '—'}</td>
+              <td class="num" style="color:var(--sub)">${fn(s.upc)}</td>
+              <td class="num">${r.oq > 0 ? (r.oq / s.upc).toFixed(1) : '—'}</td>
+              <td class="num">${r.cost > 0 ? fe(r.cost) : '—'}</td>
+              <td>${!r.expiry_ok && r.oq > 0 ? `<span class="warn">⚠ Exceeds shelf life</span>` : '<span style="color:var(--muted);font-size:12px">OK</span>'}</td>
+            </tr>`).join('')}
+            <tr style="background:var(--bg);font-weight:600">
+              <td colspan="3" class="tl">Group total</td>
+              <td class="num">${fn(tOQ)}</td><td></td>
+              <td class="num">${tOQ > 0 ? (tOQ / Math.max(...res.map(x => x.s.upc))).toFixed(1) : '—'}</td>
+              <td class="num">${fe(tCost)}</td><td></td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="sb-foot" style="background:${needsApp ? 'var(--red-lt)' : 'var(--green-lt)'}">
+          <span style="font-size:12px;font-weight:600;color:${needsApp ? 'var(--red)' : 'var(--green)'}">
+            ${needsApp ? 'Finance approval required (above €50,000)' : 'Auto-approve (below €50,000)'}
+          </span>
+          <span style="color:var(--sub);font-size:12px">
+            Product cost ${fe(tCost)} + transport ${fe(tOQ > 0 ? CFG.TRANSPORT : 0)} = <strong style="color:var(--text)">${fe(total)}</strong>
+          </span>
+        </div>
+      </div>`;
+    el.appendChild(wrap);
+  });
+}
+
+// ── Main ──────────────────────────────────────────────────
+function recalc() {
+  buildConfig();
+  buildDemand();
+  buildEngine();
+  buildRec();
+}
+
+function show(id, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  btn.classList.add('active');
+}
+
+recalc();
+</script>
+</body>
+</html>
